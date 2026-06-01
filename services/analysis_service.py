@@ -2,6 +2,7 @@
 import cv2
 import numpy as np
 import logging
+from typing import Optional
 from ml_models.model_loader import ModelLoader
 
 logger = logging.getLogger("mlops_api.analysis_service")
