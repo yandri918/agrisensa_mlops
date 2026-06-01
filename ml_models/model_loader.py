@@ -53,7 +53,11 @@ class ModelLoader:
             # Load model
             if os.path.exists(full_path):
                 try:
-                    cls._model_cache[model_name] = joblib.load(full_path)
+                    loaded_data = joblib.load(full_path)
+                    if isinstance(loaded_data, dict) and 'pipeline' in loaded_data:
+                        cls._model_cache[model_name] = loaded_data['pipeline']
+                    else:
+                        cls._model_cache[model_name] = loaded_data
                     logger.info(f"Model '{model_name}' loaded successfully from {full_path}")
                 except Exception as e:
                     logger.error(f"Failed to load model '{model_name}' from {full_path}: {e}")

@@ -30,6 +30,15 @@ def get_dataset_path(filename: str) -> str:
     """Get path to dataset file."""
     return os.path.join(settings.ML_MODELS_PATH, filename)
 
+def prepare_fao_features(data: Dict[str, Any]) -> np.ndarray:
+    """Map NPK soil values to 5 FAO model features."""
+    rainfall = float(data.get('rainfall', 1500.0))
+    temperature = float(data.get('temperature', 27.0))
+    pesticides = 10.0  # Average tonnes
+    item_encoded = 1.0  # Default encoded crop
+    year = 2026.0
+    return np.array([[rainfall, pesticides, temperature, item_encoded, year]])
+
 class MLService:
     """
     Business logic for Machine Learning functionalities.
@@ -213,15 +222,7 @@ class MLService:
             estimated_yield = (n * 0.03 + p * 0.05 + k * 0.02) / 10
             return max(1.0, min(10.0, round(estimated_yield, 2)))
         
-        features = [
-            float(data.get('nitrogen', 0)),
-            float(data.get('phosphorus', 0)),
-            float(data.get('potassium', 0)),
-            float(data.get('temperature', 0)),
-            float(data.get('rainfall', 0)),
-            float(data.get('ph', 0))
-        ]
-        input_data = np.array([features])
+        input_data = prepare_fao_features(data)
         prediction = yield_model.predict(input_data)[0]
         return round(float(prediction) / 1000, 2) # kg/ha to ton/ha
 
@@ -231,12 +232,18 @@ class MLService:
         advanced_model = ModelLoader.get_model('advanced_yield')
         explainer = ModelLoader.get_model('shap_explainer')
         
-        feature_names = ['Nitrogen', 'Phosphorus', 'Potassium', 'Temperature', 'Rainfall', 'pH']
-        features = [float(data.get(name.lower(), 0)) for name in feature_names]
+        feature_names = ['average_rain_fall_mm_per_year', 'pesticides_tonnes', 'avg_temp', 'Item_encoded', 'Year']
+        features = [
+            float(data.get('rainfall', 1500)),
+            10.0,
+            float(data.get('temperature', 27.0)),
+            1.0,
+            2026.0
+        ]
         
         if advanced_model is None or explainer is None:
             logger.warning("⚠️ Advanced yield model not available, using fallback with insights")
-            n, p, k, temp, rain, ph = features
+            n, p, k, temp, rain, ph = float(data.get('nitrogen', 0)), float(data.get('phosphorus', 0)), float(data.get('potassium', 0)), float(data.get('temperature', 0)), float(data.get('rainfall', 0)), float(data.get('ph', 0))
             estimated_yield = (n * 0.025 + p * 0.045 + k * 0.015)
             
             if temp < 20 or temp > 35: estimated_yield *= 0.8
@@ -246,7 +253,8 @@ class MLService:
             estimated_yield = max(1.0, min(12.0, round(estimated_yield / 10, 2)))
             
             importances = [0.35, 0.25, 0.15, 0.10, 0.10, 0.05]
-            feature_importance_dict = sorted(zip(feature_names, importances), key=lambda x: x[1], reverse=True)
+            legacy_feature_names = ['Nitrogen', 'Phosphorus', 'Potassium', 'Temperature', 'Rainfall', 'pH']
+            feature_importance_dict = sorted(zip(legacy_feature_names, importances), key=lambda x: x[1], reverse=True)
             
             shap_dict = {
                 'Nitrogen': 0.5 if n > 80 else -0.2,
@@ -531,16 +539,7 @@ class MLService:
             status = "Berhasil" if score >= 60 else "Berisiko Tinggi"
             return {'status': status, 'probability_of_success': score}
         
-        features = [
-            float(data.get('nitrogen', 0)),
-            float(data.get('phosphorus', 0)),
-            float(data.get('potassium', 0)),
-            float(data.get('temperature', 0)),
-            float(data.get('rainfall', 0)),
-            float(data.get('ph', 0))
-        ]
-        input_data = np.array([features])
-        
+        input_data = prepare_fao_features(data)
         prediction = success_model.predict(input_data)[0]
         probability = success_model.predict_proba(input_data)[0]
         

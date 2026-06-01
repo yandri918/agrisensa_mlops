@@ -81,7 +81,10 @@ def calculate_fertilizer_bags(payload: FertilizerBagsInput):
             raise HTTPException(status_code=400, detail="Calculation failed. Check fertilizer type and nutrient.")
         return {
             'success': True,
-            **result
+            'required_fertilizer_kg': result['required_kg'],
+            'fertilizer_name': result['fertilizer_name'],
+            'nutrient_needed': result['nutrient_needed'],
+            'nutrient_amount_kg': result['nutrient_amount_kg']
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Calculation failed: {str(e)}")
